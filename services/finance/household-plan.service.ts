@@ -58,6 +58,10 @@ function toLineDto(
     amount: line.amount,
     notes: line.notes,
     sortOrder: line.sortOrder,
+    isRealized: line.kind === "expense" ? Boolean(line.isRealized) : false,
+    ...(line.kind === "expense" && line.realizedAt
+      ? { realizedAt: line.realizedAt.toISOString() }
+      : {}),
     ...(stored.categoryId ? { categoryId: stored.categoryId } : {}),
     ...(category ? { category } : {}),
     createdAt: line.createdAt.toISOString(),
@@ -347,6 +351,10 @@ export async function updateHouseholdLine(
     );
     line.set("categoryId", categoryId ?? undefined);
   }
+  if (line.kind === "expense" && parsed.data.isRealized !== undefined) {
+    line.isRealized = parsed.data.isRealized;
+    line.set("realizedAt", parsed.data.isRealized ? new Date() : undefined);
+  }
   await line.save();
   const categories = await categoriesForLines([line]);
   return toLineDto(line, categories);
@@ -443,6 +451,7 @@ export async function copyHouseholdPlanFromPrevious(
         amount: line.amount,
         notes: line.notes,
         sortOrder: line.sortOrder,
+        isRealized: false,
         ...(categoryId ? { categoryId } : {}),
       };
     }),

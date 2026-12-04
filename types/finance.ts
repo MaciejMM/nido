@@ -289,6 +289,8 @@ export interface HouseholdLineDto {
   amount: number;
   notes?: string;
   sortOrder: number;
+  isRealized: boolean;
+  realizedAt?: string;
   categoryId?: string;
   category?: ExpenseCategoryDto;
   createdAt: string;
@@ -350,6 +352,7 @@ export interface UpdateHouseholdLineInput {
   amount?: number;
   notes?: string | null;
   categoryId?: string | null;
+  isRealized?: boolean;
 }
 
 export interface UpdateHouseholdSettingsInput {

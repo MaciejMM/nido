@@ -25,6 +25,7 @@ export const updateHouseholdLineSchema = z.object({
   amount: amountSchema.optional(),
   notes: z.string().trim().max(1000).optional().nullable(),
   categoryId: optionalCategoryIdSchema,
+  isRealized: z.boolean().optional(),
 });
 
 export const updateHouseholdSettingsSchema = z.object({
