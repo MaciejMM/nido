@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -25,8 +26,51 @@ interface HouseholdLineListProps {
   loading: boolean;
   emptyTitle: string;
   emptyHint: string;
+  groupByCategory?: boolean;
   onEdit: (line: HouseholdLineDto) => void;
   onDelete: (id: string) => Promise<void>;
+  onToggleRealized?: (id: string, isRealized: boolean) => Promise<void>;
+  togglingId?: string | null;
+}
+
+const UNCATEGORIZED_KEY = "__uncategorized__";
+
+interface ExpenseGroup {
+  key: string;
+  name: string;
+  icon?: string;
+  color?: string;
+  total: number;
+  items: HouseholdLineDto[];
+}
+
+function groupExpenses(items: HouseholdLineDto[]): ExpenseGroup[] {
+  const groups = new Map<string, ExpenseGroup>();
+
+  for (const item of items) {
+    const key = item.categoryId ?? UNCATEGORIZED_KEY;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.items.push(item);
+      existing.total += item.amount;
+      continue;
+    }
+
+    groups.set(key, {
+      key,
+      name: item.category?.name ?? pl.finance.household.uncategorized,
+      icon: item.category?.icon,
+      color: item.category?.color,
+      total: item.amount,
+      items: [item],
+    });
+  }
+
+  return [...groups.values()].sort((left, right) => {
+    if (left.key === UNCATEGORIZED_KEY) return 1;
+    if (right.key === UNCATEGORIZED_KEY) return -1;
+    return left.name.localeCompare(right.name, "pl");
+  });
 }
 
 export function HouseholdLineList({
@@ -35,8 +79,11 @@ export function HouseholdLineList({
   loading,
   emptyTitle,
   emptyHint,
+  groupByCategory = false,
   onEdit,
   onDelete,
+  onToggleRealized,
+  togglingId,
 }: HouseholdLineListProps) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -75,46 +122,105 @@ export function HouseholdLineList({
     }
   };
 
+  const renderItem = (item: HouseholdLineDto, hideCategory: boolean) => {
+    const realized = Boolean(onToggleRealized) && item.isRealized;
+    const isToggling = togglingId === item.id;
+
+    return (
+      <li
+        key={item.id}
+        className={`flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 ${
+          realized ? "opacity-70" : ""
+        }`}
+      >
+        {onToggleRealized ? (
+          <Checkbox
+            checked={item.isRealized}
+            disabled={isToggling}
+            onCheckedChange={(checked) =>
+              void onToggleRealized(item.id, checked === true)
+            }
+            aria-label={
+              item.isRealized
+                ? pl.finance.household.markUnrealized
+                : pl.finance.household.markRealized
+            }
+          />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <p
+            className={`truncate font-medium ${
+              realized ? "text-muted-foreground line-through" : ""
+            }`}
+          >
+            {item.title}
+          </p>
+          {!hideCategory && item.category ? (
+            <CategoryMark
+              name={item.category.name}
+              icon={item.category.icon}
+              color={item.category.color}
+            />
+          ) : null}
+          <p className="text-sm tabular-nums text-muted-foreground">
+            {formatCurrency(item.amount, currency)}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onEdit(item)}
+          aria-label={pl.finance.household.edit}
+        >
+          <PencilIcon />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setDeleteId(item.id)}
+          aria-label={pl.finance.household.delete}
+        >
+          <Trash2Icon />
+        </Button>
+      </li>
+    );
+  };
+
+  const grouped = groupByCategory && Boolean(onToggleRealized);
+
   return (
     <>
-      <ul className="space-y-2">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{item.title}</p>
-              {item.category ? (
-                <CategoryMark
-                  name={item.category.name}
-                  icon={item.category.icon}
-                  color={item.category.color}
-                />
-              ) : null}
-              <p className="text-sm tabular-nums text-muted-foreground">
-                {formatCurrency(item.amount, currency)}
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onEdit(item)}
-              aria-label={pl.finance.household.edit}
-            >
-              <PencilIcon />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setDeleteId(item.id)}
-              aria-label={pl.finance.household.delete}
-            >
-              <Trash2Icon />
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {grouped ? (
+        <div className="space-y-5">
+          {groupExpenses(items).map((group) => (
+            <section key={group.key} className="space-y-2">
+              <div className="flex items-center justify-between gap-3 px-1">
+                {group.icon && group.color ? (
+                  <CategoryMark
+                    name={group.name}
+                    icon={group.icon}
+                    color={group.color}
+                  />
+                ) : (
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {group.name}
+                  </p>
+                )}
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {formatCurrency(group.total, currency)}
+                </p>
+              </div>
+              <ul className="space-y-2">
+                {group.items.map((item) => renderItem(item, true))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {items.map((item) => renderItem(item, false))}
+        </ul>
+      )}
 
       <Dialog
         open={deleteId !== null}

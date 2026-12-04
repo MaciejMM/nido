@@ -19,6 +19,7 @@ function line(
     title,
     amount,
     sortOrder: 0,
+    isRealized: false,
     createdAt: "2026-11-01T00:00:00.000Z",
     updatedAt: "2026-11-01T00:00:00.000Z",
   };

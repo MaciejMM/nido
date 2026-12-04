@@ -1,6 +1,6 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
+import { LayersIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { PersonalInclusionControl } from "@/components/finance/household/Persona
 import { FinanceMonthSwitcher } from "@/components/finance/FinanceMonthSwitcher";
 import { Button } from "@/components/ui/button";
 import { useHouseholdPlan } from "@/hooks/finance/use-household-plan";
+import { formatCurrency } from "@/lib/finance/format";
 import { pl } from "@/lib/i18n";
 import { useFinanceUiStore } from "@/stores/finance-ui.store";
 import type {
@@ -28,6 +29,7 @@ export default function HouseholdPlanPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formKind, setFormKind] = useState<HouseholdLineKind>("income");
   const [editingLine, setEditingLine] = useState<HouseholdLineDto | null>(null);
+  const [groupByCategory, setGroupByCategory] = useState(false);
 
   const {
     plan,
@@ -37,12 +39,20 @@ export default function HouseholdPlanPage() {
     removeLine,
     setPersonalInclusion,
     copyFromPrevious,
+    toggleRealized,
     isCopying,
     isUpdatingInclusion,
+    togglingId,
   } = useHouseholdPlan(year, month);
 
   const currency = plan?.summary.currency ?? "PLN";
-  const hasLines = (plan?.incomes.length ?? 0) + (plan?.expenses.length ?? 0) > 0;
+  const expenses = plan?.expenses ?? [];
+  const hasLines = (plan?.incomes.length ?? 0) + expenses.length > 0;
+  const plannedExpenses = expenses.reduce((total, line) => total + line.amount, 0);
+  const realizedExpenses = expenses.reduce(
+    (total, line) => total + (line.isRealized ? line.amount : 0),
+    0,
+  );
 
   const openCreate = (kind: HouseholdLineKind) => {
     setEditingLine(null);
@@ -122,30 +132,66 @@ export default function HouseholdPlanPage() {
       <section className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold">
-              {pl.finance.household.expenses}
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 className="text-lg font-semibold">
+                {pl.finance.household.expenses}
+              </h2>
+              {!loading && expenses.length > 0 ? (
+                <p className="text-sm tabular-nums text-muted-foreground">
+                  {pl.finance.household.planned}{" "}
+                  <span className="font-medium text-foreground">
+                    {formatCurrency(plannedExpenses, currency)}
+                  </span>
+                  {" · "}
+                  {pl.finance.household.realized}{" "}
+                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                    {formatCurrency(realizedExpenses, currency)}
+                  </span>
+                </p>
+              ) : null}
+            </div>
             <p className="text-sm text-muted-foreground">
               {pl.finance.household.expensesHint}
             </p>
           </div>
-          <Button
-            variant="outline"
-            className="self-start"
-            onClick={() => openCreate("expense")}
-          >
-            <PlusIcon />
-            {pl.finance.household.addExpense}
-          </Button>
+          <div className="flex flex-wrap gap-2 self-start">
+            <Button
+              variant={groupByCategory ? "secondary" : "outline"}
+              aria-pressed={groupByCategory}
+              disabled={loading || expenses.length === 0}
+              onClick={() => setGroupByCategory((current) => !current)}
+            >
+              <LayersIcon />
+              {pl.finance.household.groupByCategory}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => openCreate("expense")}
+            >
+              <PlusIcon />
+              {pl.finance.household.addExpense}
+            </Button>
+          </div>
         </div>
         <HouseholdLineList
-          items={plan?.expenses ?? []}
+          items={expenses}
           currency={currency}
           loading={loading}
           emptyTitle={pl.finance.household.emptyExpenses}
           emptyHint={pl.finance.household.emptyExpensesHint}
+          groupByCategory={groupByCategory}
           onEdit={openEdit}
           onDelete={removeLine}
+          onToggleRealized={async (id, isRealized) => {
+            try {
+              await toggleRealized(id, isRealized);
+            } catch (error) {
+              toast.error(
+                error instanceof Error ? error.message : pl.common.requestFailed,
+              );
+            }
+          }}
+          togglingId={togglingId}
         />
       </section>
 
