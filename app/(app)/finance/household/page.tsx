@@ -12,9 +12,9 @@ import { PersonalCostDisclosure } from "@/components/finance/household/PersonalC
 import { HouseholdSummaryCards } from "@/components/finance/household/HouseholdSummaryCards";
 import { PersonalInclusionControl } from "@/components/finance/household/PersonalInclusionControl";
 import { FinanceMonthSwitcher } from "@/components/finance/FinanceMonthSwitcher";
+import { Money } from "@/components/finance/Money";
 import { Button } from "@/components/ui/button";
 import { useHouseholdPlan } from "@/hooks/finance/use-household-plan";
-import { formatCurrency } from "@/lib/finance/format";
 import { pl } from "@/lib/i18n";
 import { useFinanceUiStore } from "@/stores/finance-ui.store";
 import type {
@@ -139,14 +139,18 @@ export default function HouseholdPlanPage() {
               {!loading && expenses.length > 0 ? (
                 <p className="text-sm tabular-nums text-muted-foreground">
                   {pl.finance.household.planned}{" "}
-                  <span className="font-medium text-foreground">
-                    {formatCurrency(plannedExpenses, currency)}
-                  </span>
+                  <Money
+                    amount={plannedExpenses}
+                    currency={currency}
+                    className="font-medium text-foreground"
+                  />
                   {" · "}
                   {pl.finance.household.realized}{" "}
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(realizedExpenses, currency)}
-                  </span>
+                  <Money
+                    amount={realizedExpenses}
+                    currency={currency}
+                    className="font-medium text-emerald-600 dark:text-emerald-400"
+                  />
                 </p>
               ) : null}
             </div>

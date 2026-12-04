@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryMark } from "@/components/finance/CategoryMark";
-import { formatCurrency } from "@/lib/finance/format";
+import { Money } from "@/components/finance/Money";
 import { pl } from "@/lib/i18n";
 import type { HouseholdLineDto } from "@/types";
 
@@ -163,7 +163,7 @@ export function HouseholdLineList({
             />
           ) : null}
           <p className="text-sm tabular-nums text-muted-foreground">
-            {formatCurrency(item.amount, currency)}
+            <Money amount={item.amount} currency={currency} />
           </p>
         </div>
         <Button
@@ -207,7 +207,7 @@ export function HouseholdLineList({
                   </p>
                 )}
                 <p className="text-xs tabular-nums text-muted-foreground">
-                  {formatCurrency(group.total, currency)}
+                  <Money amount={group.total} currency={currency} />
                 </p>
               </div>
               <ul className="space-y-2">
