@@ -1,7 +1,7 @@
 "use client";
 
 import { PencilIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryMark } from "@/components/finance/CategoryMark";
 import { Money } from "@/components/finance/Money";
+import { groupLinesByCategory } from "@/lib/finance/group-lines-by-category";
 import { pl } from "@/lib/i18n";
 import type { HouseholdLineDto } from "@/types";
 
@@ -33,46 +34,6 @@ interface HouseholdLineListProps {
   togglingId?: string | null;
 }
 
-const UNCATEGORIZED_KEY = "__uncategorized__";
-
-interface ExpenseGroup {
-  key: string;
-  name: string;
-  icon?: string;
-  color?: string;
-  total: number;
-  items: HouseholdLineDto[];
-}
-
-function groupExpenses(items: HouseholdLineDto[]): ExpenseGroup[] {
-  const groups = new Map<string, ExpenseGroup>();
-
-  for (const item of items) {
-    const key = item.categoryId ?? UNCATEGORIZED_KEY;
-    const existing = groups.get(key);
-    if (existing) {
-      existing.items.push(item);
-      existing.total += item.amount;
-      continue;
-    }
-
-    groups.set(key, {
-      key,
-      name: item.category?.name ?? pl.finance.household.uncategorized,
-      icon: item.category?.icon,
-      color: item.category?.color,
-      total: item.amount,
-      items: [item],
-    });
-  }
-
-  return [...groups.values()].sort((left, right) => {
-    if (left.key === UNCATEGORIZED_KEY) return 1;
-    if (right.key === UNCATEGORIZED_KEY) return -1;
-    return left.name.localeCompare(right.name, "pl");
-  });
-}
-
 export function HouseholdLineList({
   items,
   currency,
@@ -87,6 +48,10 @@ export function HouseholdLineList({
 }: HouseholdLineListProps) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const groups = useMemo(
+    () => (groupByCategory ? groupLinesByCategory(items) : []),
+    [groupByCategory, items],
+  );
 
   if (loading) {
     return (
@@ -186,29 +151,27 @@ export function HouseholdLineList({
     );
   };
 
-  const grouped = groupByCategory && Boolean(onToggleRealized);
-
   return (
     <>
-      {grouped ? (
+      {groupByCategory ? (
         <div className="space-y-5">
-          {groupExpenses(items).map((group) => (
+          {groups.map((group) => (
             <section key={group.key} className="space-y-2">
               <div className="flex items-center justify-between gap-3 px-1">
-                {group.icon && group.color ? (
+                {group.category ? (
                   <CategoryMark
-                    name={group.name}
-                    icon={group.icon}
-                    color={group.color}
+                    name={group.category.name}
+                    icon={group.category.icon}
+                    color={group.category.color}
                   />
                 ) : (
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {group.name}
-                  </p>
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {pl.finance.household.uncategorized}
+                  </span>
                 )}
-                <p className="text-xs tabular-nums text-muted-foreground">
+                <span className="shrink-0 text-sm font-semibold tabular-nums">
                   <Money amount={group.total} currency={currency} />
-                </p>
+                </span>
               </div>
               <ul className="space-y-2">
                 {group.items.map((item) => renderItem(item, true))}

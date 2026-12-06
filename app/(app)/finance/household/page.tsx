@@ -1,6 +1,6 @@
 "use client";
 
-import { LayersIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { PersonalInclusionControl } from "@/components/finance/household/Persona
 import { FinanceMonthSwitcher } from "@/components/finance/FinanceMonthSwitcher";
 import { Money } from "@/components/finance/Money";
 import { Button } from "@/components/ui/button";
+import { useHouseholdExpenseGrouping } from "@/hooks/finance/use-household-expense-grouping";
 import { useHouseholdPlan } from "@/hooks/finance/use-household-plan";
 import { pl } from "@/lib/i18n";
 import { useFinanceUiStore } from "@/stores/finance-ui.store";
@@ -26,10 +27,10 @@ import type {
 
 export default function HouseholdPlanPage() {
   const { year, month } = useFinanceUiStore();
+  const { grouping, setGrouping } = useHouseholdExpenseGrouping();
   const [formOpen, setFormOpen] = useState(false);
   const [formKind, setFormKind] = useState<HouseholdLineKind>("income");
   const [editingLine, setEditingLine] = useState<HouseholdLineDto | null>(null);
-  const [groupByCategory, setGroupByCategory] = useState(false);
 
   const {
     plan,
@@ -159,19 +160,29 @@ export default function HouseholdPlanPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2 self-start">
-            <Button
-              variant={groupByCategory ? "secondary" : "outline"}
-              aria-pressed={groupByCategory}
-              disabled={loading || expenses.length === 0}
-              onClick={() => setGroupByCategory((current) => !current)}
+            <div
+              className="flex rounded-lg border border-border p-0.5"
+              role="group"
+              aria-label={pl.finance.household.grouping}
             >
-              <LayersIcon />
-              {pl.finance.household.groupByCategory}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => openCreate("expense")}
-            >
+              <Button
+                variant={grouping === "list" ? "secondary" : "ghost"}
+                size="sm"
+                aria-pressed={grouping === "list"}
+                onClick={() => setGrouping("list")}
+              >
+                {pl.finance.household.groupList}
+              </Button>
+              <Button
+                variant={grouping === "category" ? "secondary" : "ghost"}
+                size="sm"
+                aria-pressed={grouping === "category"}
+                onClick={() => setGrouping("category")}
+              >
+                {pl.finance.household.groupCategory}
+              </Button>
+            </div>
+            <Button variant="outline" onClick={() => openCreate("expense")}>
               <PlusIcon />
               {pl.finance.household.addExpense}
             </Button>
@@ -183,7 +194,7 @@ export default function HouseholdPlanPage() {
           loading={loading}
           emptyTitle={pl.finance.household.emptyExpenses}
           emptyHint={pl.finance.household.emptyExpensesHint}
-          groupByCategory={groupByCategory}
+          groupByCategory={grouping === "category"}
           onEdit={openEdit}
           onDelete={removeLine}
           onToggleRealized={async (id, isRealized) => {
