@@ -12,6 +12,7 @@ import { PersonalCostDisclosure } from "@/components/finance/household/PersonalC
 import { HouseholdSummaryCards } from "@/components/finance/household/HouseholdSummaryCards";
 import { PersonalInclusionControl } from "@/components/finance/household/PersonalInclusionControl";
 import { FinanceMonthSwitcher } from "@/components/finance/FinanceMonthSwitcher";
+import { Money } from "@/components/finance/Money";
 import { Button } from "@/components/ui/button";
 import { useHouseholdExpenseGrouping } from "@/hooks/finance/use-household-expense-grouping";
 import { useHouseholdPlan } from "@/hooks/finance/use-household-plan";
@@ -39,12 +40,20 @@ export default function HouseholdPlanPage() {
     removeLine,
     setPersonalInclusion,
     copyFromPrevious,
+    toggleRealized,
     isCopying,
     isUpdatingInclusion,
+    togglingId,
   } = useHouseholdPlan(year, month);
 
   const currency = plan?.summary.currency ?? "PLN";
-  const hasLines = (plan?.incomes.length ?? 0) + (plan?.expenses.length ?? 0) > 0;
+  const expenses = plan?.expenses ?? [];
+  const hasLines = (plan?.incomes.length ?? 0) + expenses.length > 0;
+  const plannedExpenses = expenses.reduce((total, line) => total + line.amount, 0);
+  const realizedExpenses = expenses.reduce(
+    (total, line) => total + (line.isRealized ? line.amount : 0),
+    0,
+  );
 
   const openCreate = (kind: HouseholdLineKind) => {
     setEditingLine(null);
@@ -124,9 +133,28 @@ export default function HouseholdPlanPage() {
       <section className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold">
-              {pl.finance.household.expenses}
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 className="text-lg font-semibold">
+                {pl.finance.household.expenses}
+              </h2>
+              {!loading && expenses.length > 0 ? (
+                <p className="text-sm tabular-nums text-muted-foreground">
+                  {pl.finance.household.planned}{" "}
+                  <Money
+                    amount={plannedExpenses}
+                    currency={currency}
+                    className="font-medium text-foreground"
+                  />
+                  {" · "}
+                  {pl.finance.household.realized}{" "}
+                  <Money
+                    amount={realizedExpenses}
+                    currency={currency}
+                    className="font-medium text-emerald-600 dark:text-emerald-400"
+                  />
+                </p>
+              ) : null}
+            </div>
             <p className="text-sm text-muted-foreground">
               {pl.finance.household.expensesHint}
             </p>
@@ -161,7 +189,7 @@ export default function HouseholdPlanPage() {
           </div>
         </div>
         <HouseholdLineList
-          items={plan?.expenses ?? []}
+          items={expenses}
           currency={currency}
           loading={loading}
           emptyTitle={pl.finance.household.emptyExpenses}
@@ -169,6 +197,16 @@ export default function HouseholdPlanPage() {
           groupByCategory={grouping === "category"}
           onEdit={openEdit}
           onDelete={removeLine}
+          onToggleRealized={async (id, isRealized) => {
+            try {
+              await toggleRealized(id, isRealized);
+            } catch (error) {
+              toast.error(
+                error instanceof Error ? error.message : pl.common.requestFailed,
+              );
+            }
+          }}
+          togglingId={togglingId}
         />
       </section>
 

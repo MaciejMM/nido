@@ -15,6 +15,8 @@ export interface IHouseholdPlanLine extends Document {
   amount: number;
   notes?: string;
   sortOrder: number;
+  isRealized: boolean;
+  realizedAt?: Date;
   categoryId?: Types.ObjectId | IExpenseCategory | null;
   createdAt: Date;
   updatedAt: Date;
@@ -31,6 +33,8 @@ const householdPlanLineSchema = new Schema<IHouseholdPlanLine>(
     amount: { type: Number, required: true, min: 0 },
     notes: { type: String },
     sortOrder: { type: Number, default: 0 },
+    isRealized: { type: Boolean, default: false },
+    realizedAt: { type: Date },
     categoryId: {
       type: Schema.Types.ObjectId,
       ref: "ExpenseCategory",

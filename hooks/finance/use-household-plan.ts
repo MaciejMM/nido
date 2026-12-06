@@ -67,6 +67,36 @@ export function useHouseholdPlan(
     onSuccess: () => invalidate(),
   });
 
+  const toggleRealizedMutation = useMutation({
+    mutationFn: ({ id, isRealized }: { id: string; isRealized: boolean }) =>
+      updateHouseholdLine(id, { isRealized }),
+    onMutate: async ({ id, isRealized }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<HouseholdPlanDto>(queryKey);
+      if (previous) {
+        queryClient.setQueryData<HouseholdPlanDto>(queryKey, {
+          ...previous,
+          expenses: previous.expenses.map((line) =>
+            line.id === id
+              ? {
+                  ...line,
+                  isRealized,
+                  realizedAt: isRealized ? new Date().toISOString() : undefined,
+                }
+              : line,
+          ),
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKey, context.previous);
+      }
+    },
+    onSettled: () => invalidate(),
+  });
+
   return {
     plan: query.data,
     loading: query.isLoading,
@@ -76,7 +106,12 @@ export function useHouseholdPlan(
     removeLine: deleteMutation.mutateAsync,
     setPersonalInclusion: settingsMutation.mutateAsync,
     copyFromPrevious: copyMutation.mutateAsync,
+    toggleRealized: (id: string, isRealized: boolean) =>
+      toggleRealizedMutation.mutateAsync({ id, isRealized }),
     isCopying: copyMutation.isPending,
     isUpdatingInclusion: settingsMutation.isPending,
+    togglingId: toggleRealizedMutation.isPending
+      ? (toggleRealizedMutation.variables?.id ?? null)
+      : null,
   };
 }

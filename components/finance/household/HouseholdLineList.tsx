@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -15,8 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryMark } from "@/components/finance/CategoryMark";
+import { Money } from "@/components/finance/Money";
 import { groupLinesByCategory } from "@/lib/finance/group-lines-by-category";
-import { formatCurrency } from "@/lib/finance/format";
 import { pl } from "@/lib/i18n";
 import type { HouseholdLineDto } from "@/types";
 
@@ -29,54 +30,8 @@ interface HouseholdLineListProps {
   groupByCategory?: boolean;
   onEdit: (line: HouseholdLineDto) => void;
   onDelete: (id: string) => Promise<void>;
-}
-
-function LineRow({
-  item,
-  currency,
-  showCategory,
-  onEdit,
-  onDelete,
-}: {
-  item: HouseholdLineDto;
-  currency: string;
-  showCategory: boolean;
-  onEdit: (line: HouseholdLineDto) => void;
-  onDelete: (id: string) => void;
-}) {
-  return (
-    <li className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{item.title}</p>
-        {showCategory && item.category ? (
-          <CategoryMark
-            name={item.category.name}
-            icon={item.category.icon}
-            color={item.category.color}
-          />
-        ) : null}
-        <p className="text-sm tabular-nums text-muted-foreground">
-          {formatCurrency(item.amount, currency)}
-        </p>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => onEdit(item)}
-        aria-label={pl.finance.household.edit}
-      >
-        <PencilIcon />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => onDelete(item.id)}
-        aria-label={pl.finance.household.delete}
-      >
-        <Trash2Icon />
-      </Button>
-    </li>
-  );
+  onToggleRealized?: (id: string, isRealized: boolean) => Promise<void>;
+  togglingId?: string | null;
 }
 
 export function HouseholdLineList({
@@ -88,6 +43,8 @@ export function HouseholdLineList({
   groupByCategory = false,
   onEdit,
   onDelete,
+  onToggleRealized,
+  togglingId,
 }: HouseholdLineListProps) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -130,6 +87,70 @@ export function HouseholdLineList({
     }
   };
 
+  const renderItem = (item: HouseholdLineDto, hideCategory: boolean) => {
+    const realized = Boolean(onToggleRealized) && item.isRealized;
+    const isToggling = togglingId === item.id;
+
+    return (
+      <li
+        key={item.id}
+        className={`flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 ${
+          realized ? "opacity-70" : ""
+        }`}
+      >
+        {onToggleRealized ? (
+          <Checkbox
+            checked={item.isRealized}
+            disabled={isToggling}
+            onCheckedChange={(checked) =>
+              void onToggleRealized(item.id, checked === true)
+            }
+            aria-label={
+              item.isRealized
+                ? pl.finance.household.markUnrealized
+                : pl.finance.household.markRealized
+            }
+          />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <p
+            className={`truncate font-medium ${
+              realized ? "text-muted-foreground line-through" : ""
+            }`}
+          >
+            {item.title}
+          </p>
+          {!hideCategory && item.category ? (
+            <CategoryMark
+              name={item.category.name}
+              icon={item.category.icon}
+              color={item.category.color}
+            />
+          ) : null}
+          <p className="text-sm tabular-nums text-muted-foreground">
+            <Money amount={item.amount} currency={currency} />
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onEdit(item)}
+          aria-label={pl.finance.household.edit}
+        >
+          <PencilIcon />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setDeleteId(item.id)}
+          aria-label={pl.finance.household.delete}
+        >
+          <Trash2Icon />
+        </Button>
+      </li>
+    );
+  };
+
   return (
     <>
       {groupByCategory ? (
@@ -145,40 +166,22 @@ export function HouseholdLineList({
                   />
                 ) : (
                   <span className="text-xs font-medium text-muted-foreground">
-                    {pl.finance.expenses.noCategory}
+                    {pl.finance.household.uncategorized}
                   </span>
                 )}
                 <span className="shrink-0 text-sm font-semibold tabular-nums">
-                  {formatCurrency(group.total, currency)}
+                  <Money amount={group.total} currency={currency} />
                 </span>
               </div>
               <ul className="space-y-2">
-                {group.items.map((item) => (
-                  <LineRow
-                    key={item.id}
-                    item={item}
-                    currency={currency}
-                    showCategory={false}
-                    onEdit={onEdit}
-                    onDelete={setDeleteId}
-                  />
-                ))}
+                {group.items.map((item) => renderItem(item, true))}
               </ul>
             </section>
           ))}
         </div>
       ) : (
         <ul className="space-y-2">
-          {items.map((item) => (
-            <LineRow
-              key={item.id}
-              item={item}
-              currency={currency}
-              showCategory
-              onEdit={onEdit}
-              onDelete={setDeleteId}
-            />
-          ))}
+          {items.map((item) => renderItem(item, false))}
         </ul>
       )}
 
